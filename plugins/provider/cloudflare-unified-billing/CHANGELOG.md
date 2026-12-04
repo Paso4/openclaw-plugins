@@ -4,6 +4,125 @@
 
 ### Patch Changes
 
+- ea34586: Migrate to OpenClaw 2026.11.6.
+
+  Bump `catalog.openclaw` to `^2026.11.6` and sync the global version, the plugin
+  `version`, `openclaw.minOpenclawVersion`, the `openclaw.plugin.json` version, and
+  the ClawHub compat/build/install metadata via `bun run sync:versions`.
+
+  The tracked range (2026.11.4 → 2026.11.6) contains no breaking changes to this
+  plugin's surface. It imports only `plugin-sdk/plugin-entry`, `plugin-sdk/core`,
+  `plugin-sdk/provider-auth`, `plugin-sdk/string-coerce-runtime`, and
+  `plugin-sdk/runtime-env` — none of which moved. The only plugin-SDK surface
+  removed in the range is the A2UI custom widget-renderer hook (2026.11.4), which
+  this provider plugin does not use. No source, manifest, or test changes were
+  required for the migration; `bun run verify` and `bun run build` are green
+  against 2026.11.6.
+
+  2026.11.6 is a patch release (386 PRs) with no new configuration options and no
+  new model-provider catalogs, so `src/models.ts` is unchanged. The version is
+  pinned to 2026.11.6 rather than 2026.11.7 (published 2026-11-23) because 2026.11.7
+  carries three breaking plugin-SDK changes (session-controller
+  `setActiveEmbeddedRun` registration, `chatAbortControllers` /
+  `chatQueuedTurns` → `dispatchGatewayMethod`, and
+  `AgentTurnStartOwner.observe()` `expiresAtMs` → `startDeadlineAtMs`) that are
+  tracked as a separate migration.
+
+  The Node engine floor is unchanged since 2026.10.10
+  (`>=24.16.0 <25 || >=26.1.0`), which the plugin's test workflow (Node 24.22.1)
+  satisfies.
+
+- 3255af6: Migrate to OpenClaw 2026.11.7 (session-controller SDK cutover).
+
+  Bump `catalog.openclaw` to `^2026.11.7` and sync the global version, the plugin
+  `version`, `openclaw.minOpenclawVersion`, the `openclaw.plugin.json` version, and
+  the ClawHub compat/build/install metadata via `bun run sync:versions`.
+
+  2026.11.7 contains three **breaking Plugin SDK changes with no compatibility
+  alias** (approved exception, see `docs/plugins/sdk-migration.md`):
+
+  1. **Session-keyed harness registration** — `setActiveEmbeddedRun(...)` now
+     requires a host-admitted `runAttempt`; unadmitted calls throw
+     `AgentHarnessPreflightError` / `SESSION_CONTROLLER_ADMISSION_REQUIRED`.
+  2. **Gateway session control** — `GatewayRequestHandlerOptions.context` no
+     longer exposes the mutable `chatAbortControllers` / `chatQueuedTurns` maps
+     (`PLUGIN_CAPABILITY_REMOVED`). Handlers must declare
+     `contracts.gatewayMethodDispatch: ["authenticated-request"]` and dispatch via
+     `dispatchGatewayMethod` from `openclaw/plugin-sdk/gateway-method-runtime`.
+  3. **Agent turn start observation** — `AgentTurnStartOwner.observe()` returns
+     `startDeadlineAtMs`; the old `expiresAtMs` property is removed.
+
+  None applies to this plugin: it registers a model provider, its catalog, auth
+  methods and stream wrappers only — no agent harness, no Gateway RPC methods, and
+  no turn-start observation. Its manifest `contracts` stay limited to the
+  web-search, web-fetch and image-generation providers, so no manifest change is
+  required. `src/sdk-cutover.test.ts` pins that boundary: it fails if any shipped
+  source reintroduces one of the removed surfaces or if a
+  `gatewayMethodDispatch` contract appears without a dispatch import.
+
+  No model catalog change (2026.11.7 ships no provider or model changes for this
+  provider), so `src/models.ts` is untouched. `bun run verify` and `bun run build`
+  are green against 2026.11.7.
+
+- 2cd647a: Migrate to OpenClaw 2026.12.1.
+
+  Bump `catalog.openclaw` to `^2026.12.1` and sync the global version, the plugin
+  `version`, `openclaw.minOpenclawVersion`, the `openclaw.plugin.json` version, and
+  the ClawHub compat/build/install metadata via `bun run sync:versions`.
+
+  The tracked range (2026.11.7 -> 2026.12.1) contains no breaking changes to this
+  plugin's surface. It imports only `plugin-sdk/plugin-entry`, `plugin-sdk/core`,
+  `plugin-sdk/provider-auth`, `plugin-sdk/string-coerce-runtime`, and
+  `plugin-sdk/runtime-env` — all still exported. The 2026.12.1 plugin-SDK work is
+  additive (the fail-closed `before_model_request` hook and its
+  `plugins.entries.*.hooks.allowModelRequest` gate, `ctx.turnTainted` on lifecycle
+  hooks, `conversationAccess` install consent, and the versioned caller-scope
+  entry point); this provider plugin uses none of them and declares no new
+  capabilities. No manifest contract field was renamed or removed.
+
+  No source, manifest, or test changes were required for the migration;
+  `bun run verify` and `bun run build` are green against 2026.12.1 (17 test files,
+  262 tests). The Node engine floor is unchanged since 2026.10.10
+  (`>=24.16.0 <25 || >=26.1.0`), which the test workflow's Node 24.22.1 satisfies.
+
+- 932f34b: Drop the Workers AI models Cloudflare retires on 2026-11-20 and add the
+  recommended replacements.
+
+  Cloudflare's [planned model deprecations](https://developers.cloudflare.com/changelog/post/2026-11-05-planned-model-deprecations/)
+  retire 24 Workers AI models on 2026-11-20; requests then fail with HTTP `410`
+  and error `5028`. The catalog no longer advertises the eleven retired models it
+  carried:
+
+  - `@cf/moonshotai/kimi-k2.6`, `@cf/moonshotai/kimi-k2.7-code`
+  - `@cf/zai-org/glm-5.2`, `@cf/zai-org/glm-5.3-flash`
+  - `@cf/deepseek-ai/deepseek-v4-pro-0813`,
+    `@cf/deepseek-ai/deepseek-v4-flash-0731`,
+    `@cf/deepseek-ai/deepseek-r1-distill-qwen-32b`
+  - `@cf/meta-llama/llama-2-7b-chat-hf-lora`
+  - `@cf/google/gemma-2b-it-lora`, `@cf/google/gemma-7b-it-lora`
+  - `@cf/meta/llama-3.1-8b-instruct-fp8`
+
+  The retired entries are removed from the catalog entirely — both the
+  `CloudflareUnifiedBillingModel` enum and `ALL_MODELS` — so no deprecated model
+  appears in the plugin catalog.
+
+  Adds the recommended replacements (Workers AI unit pricing is billed per
+  neuron, so they keep the zero cost block; max output is not published on the
+  model pages, so the plugin default of 4096 is used):
+
+  - `@cf/deepseek-ai/deepseek-v4.1-flash-1017` (1,048,576-token context,
+    reasoning + vision)
+  - `@cf/google/gemma-4-26b-a4b-it` (256,000-token context, reasoning + vision)
+  - `@cf/qwen/qwen3.8-27b` (262,144-token context, reasoning + vision)
+
+  `@cf/zai-org/glm-5.3` (the replacement for GLM 5.2 / GLM 5.3 Flash) was already
+  in the catalog. `src/registration.test.ts` pins both the retired list and the
+  replacements.
+
+## 2026.12.1
+
+### Patch Changes
+
 - a4c4c6a: Migrate to OpenClaw 2026.11.3 and add Gemini 4 Argon to the catalog.
 
   Bump `catalog.openclaw` to `^2026.11.3` and sync the global version, the plugin
