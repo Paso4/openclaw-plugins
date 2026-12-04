@@ -16,7 +16,7 @@
     },
     "plugins/provider/cloudflare-unified-billing": {
       "name": "@paso4/cloudflare-unified-billing",
-      "version": "2026.11.7",
+      "version": "2026.12.1",
       "devDependencies": {
         "@types/node": "^26.6.2",
         "typescript": "^7.0.2",
@@ -29,7 +29,7 @@
   },
   "catalog": {
     "@types/bun": "latest",
-    "openclaw": "^2026.11.7",
+    "openclaw": "^2026.12.1",
     "typescript": "^7.0.2",
   },
   "packages": {
