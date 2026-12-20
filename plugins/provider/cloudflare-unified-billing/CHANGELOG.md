@@ -1,6 +1,6 @@
 # @paso4/cloudflare-unified-billing
 
-## 2026.12.10
+## 2026.12.16
 
 ### Patch Changes
 

@@ -89,11 +89,12 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          # OpenClaw 2026.10.7 requires Node >=24.22.1 <25 || >=26.12.1.
-          # Pin the exact floor: `node-version: 24` resolves to whatever 24.x the
-          # runner's tool cache offers (24.21.0 at the time of writing), which
-          # fails OpenClaw's preinstall engine gate in the live-test step.
-          node-version: 24.22.1
+          # OpenClaw 2026.12.15/.16 recommend the December 2026 Node security
+          # patch (24.24.0 on 24.x, 26.15.1 on 26.x) and warn at startup below
+          # it. Pin the exact version: `node-version: 24` resolves to whatever
+          # 24.x the runner's tool cache offers, which can be older and fail
+          # the engine/security gate in the live-test step.
+          node-version: 24.24.0
 
       - uses: oven-sh/setup-bun@v2
         with:
