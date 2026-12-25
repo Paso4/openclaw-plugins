@@ -4,6 +4,29 @@
 
 ### Patch Changes
 
+- 753db42: Migrate to OpenClaw 2026.12.16.
+
+  Bump `catalog.openclaw` to `^2026.12.16` and sync the global version, the plugin
+  `version`, `openclaw.minOpenclawVersion`, the `openclaw.plugin.json` version, and
+  the ClawHub compat/build/install metadata via `bun run sync:versions`.
+
+  The tracked range (2026.12.10 -> 2026.12.16: 2026.12.11 through 2026.12.16)
+  contains no breaking changes to this plugin's surface. It imports only
+  `plugin-sdk/plugin-entry`, `plugin-sdk/core`, `plugin-sdk/provider-auth`,
+  `plugin-sdk/string-coerce-runtime`, and `plugin-sdk/runtime-env` — all still
+  exported. The new optional `resolveVendorModelRow` provider helper (2026.12.11)
+  is unused, and no manifest contract field was renamed or removed. The Node
+  compatibility floor is unchanged (`>=24.16.0 <25 || >=26.1.0`); 2026.12.15/.16
+  recommend the December 2026 security patch (Node 24.24.0 on 24.x / 26.15.1 on
+  26.x), which the test workflow now pins (24.24.0).
+
+  No source, manifest, or test changes were required for the migration; `bun run
+verify` and `bun run build` are green against 2026.12.16.
+
+## 2026.12.16
+
+### Patch Changes
+
 - eb83c82: Migrate to OpenClaw 2026.12.10.
 
   Bump `catalog.openclaw` to `^2026.12.10` and sync the global version, the plugin
