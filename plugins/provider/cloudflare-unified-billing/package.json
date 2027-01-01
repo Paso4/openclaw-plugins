@@ -1,6 +1,6 @@
 {
   "name": "@paso4/cloudflare-unified-billing",
-  "version": "2026.12.16",
+  "version": "2026.12.27",
   "description": "OpenClaw provider plugin for Cloudflare AI Gateway with full model catalog and unified billing support",
   "keywords": [
     "ai-gateway",
@@ -55,12 +55,12 @@
       "./dist/index.js"
     ],
     "compat": {
-      "pluginApi": ">=2026.12.16",
-      "minGatewayVersion": "2026.12.16"
+      "pluginApi": ">=2026.12.27",
+      "minGatewayVersion": "2026.12.27"
     },
     "build": {
-      "openclawVersion": "2026.12.16",
-      "pluginSdkVersion": "2026.12.16"
+      "openclawVersion": "2026.12.27",
+      "pluginSdkVersion": "2026.12.27"
     },
     "setup": {
       "providers": [
@@ -83,12 +83,12 @@
     "install": {
       "defaultChoice": "clawhub",
       "clawhubSpec": "@paso4/cloudflare-unified-billing",
-      "minHostVersion": ">=2026.12.16",
+      "minHostVersion": ">=2026.12.27",
       "allowInvalidConfigRecovery": "true"
     },
     "providers": [
       "cloudflare-unified-billing"
     ],
-    "minOpenclawVersion": "2026.12.16"
+    "minOpenclawVersion": "2026.12.27"
   }
 }
