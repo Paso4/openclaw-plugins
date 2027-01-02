@@ -1,5 +1,8 @@
 import { definePluginEntry } from 'openclaw/plugin-sdk/plugin-entry';
-import { ensureAuthProfileStore, listProfilesForProvider } from 'openclaw/plugin-sdk/provider-auth';
+import {
+  ensureAuthProfileStoreAsync,
+  listProfilesForProvider,
+} from 'openclaw/plugin-sdk/provider-auth';
 import { normalizeOptionalString } from 'openclaw/plugin-sdk/string-coerce-runtime';
 import { buildCatalogProvider } from './catalog-provider.js';
 import { PROVIDER_ID, ALL_MODELS, normalizeCustomDomain, resolveBaseUrl } from './models.js';
@@ -21,6 +24,16 @@ const ALIASED_PROVIDER = 'cloudflare-ai-gateway';
 
 // Global cache for headers from catalog provider (used when no auth profile exists)
 let cachedCfHeaders: Record<string, string> | undefined;
+
+// Cached gateway routes (baseUrl + headers) resolved from auth profiles during
+// the async catalog run, keyed by agentDir. The synchronous
+// `normalizeResolvedModel` hook cannot await the async SQLite auth APIs (the
+// 2026 async migration removed synchronous `ensureAuthProfileStore` reads), so
+// it consumes these prepared routes instead of re-reading the auth store.
+const cachedProfileRoutes = new Map<
+  string,
+  { baseUrl?: string; headers?: Record<string, string> }
+>();
 
 // OpenClaw Run ID for Cloudflare OTEL cost attribution.
 // Captured by before_agent_start hook and injected as cf-aig-metadata
@@ -116,7 +129,7 @@ export default definePluginEntry({
       catalog: {
         order: 'late',
         run: async (ctx) => {
-          const authStore = ensureAuthProfileStore(ctx.agentDir, {
+          const authStore = await ensureAuthProfileStoreAsync(ctx.agentDir, {
             allowKeychainPrompt: false,
           });
           const envApiKey = normalizeOptionalString(ctx.env[ENV_VAR]);
@@ -145,6 +158,12 @@ export default definePluginEntry({
               });
               if (!provider) {
                 continue;
+              }
+              if (ctx.agentDir) {
+                cachedProfileRoutes.set(ctx.agentDir, {
+                  baseUrl: provider.baseUrl,
+                  headers: provider.headers,
+                });
               }
               return {
                 provider,
@@ -209,54 +228,22 @@ export default definePluginEntry({
           processEnvCustomDomain && hasAccessCredentials(processEnvAccess),
         );
 
-        // Try to resolve baseUrl/headers from auth profiles in agentDir
+        // Resolve baseUrl/headers from the auth-profile route cached during the
+        // async catalog run. The synchronous normalizeResolvedModel hook cannot
+        // await ensureAuthProfileStoreAsync (SQLite reads are async-only after
+        // the 2026 async migration), so it consumes the prepared route here.
         if (ctx.agentDir) {
-          const authStore = ensureAuthProfileStore(ctx.agentDir, {
-            allowKeychainPrompt: false,
-          });
-
-          const providerIdsToCheck = [PROVIDER_ID, ALIASED_PROVIDER];
-          let foundAuth = false;
-
-          for (const providerId of providerIdsToCheck) {
-            for (const profileId of listProfilesForProvider(authStore, providerId)) {
-              const profile = authStore.profiles[profileId];
-              if (profile?.type === 'api_key') {
-                const accountId =
-                  processEnvAccountId ?? normalizeOptionalString(profile.metadata?.accountId);
-                const gatewayId =
-                  processEnvGatewayId ?? normalizeOptionalString(profile.metadata?.gatewayId);
-                const apiKey = normalizeOptionalString(profile.key);
-
-                const authToken = processEnvApiToken ?? processEnvApiKey ?? apiKey;
-
-                if (accountId && gatewayId && authToken) {
-                  const customDomain = processEnvCustomDomain;
-                  model.baseUrl = resolveBaseUrl({ accountId, gatewayId, customDomain });
-                  model.headers = {
-                    ...model.headers,
-                    ...buildGatewayAuthHeaders({
-                      apiToken: authToken,
-                      gatewayId,
-                      customDomain,
-                      access: processEnvAccess,
-                    }),
-                  };
-                  log.debug(
-                    `Resolved auth from profile for provider=${providerId} (hasAccountId=${Boolean(accountId)} hasGatewayId=${Boolean(gatewayId)} hasCustomDomain=${Boolean(customDomain)} tokenSource=${processEnvApiToken ? API_TOKEN_ENV_VAR : 'profile'})`,
-                  );
-                  foundAuth = true;
-                  break;
-                }
-              }
+          const cachedRoute = cachedProfileRoutes.get(ctx.agentDir);
+          if (cachedRoute?.baseUrl) {
+            model.baseUrl = cachedRoute.baseUrl;
+            if (cachedRoute.headers) {
+              model.headers = { ...model.headers, ...cachedRoute.headers };
             }
-            if (foundAuth) break;
-          }
-
-          if (!foundAuth) {
             log.debug(
-              `No valid auth profiles found in agentDir for providers: ${providerIdsToCheck.join(' or ')}`,
+              `Resolved auth from cached profile route for agentDir (hasBaseUrl=${Boolean(cachedRoute.baseUrl)} hasHeaders=${Boolean(cachedRoute.headers)})`,
             );
+          } else {
+            log.debug(`No cached auth profile route found in agentDir; falling back to config/env`);
           }
         } else {
           log.debug(`No agentDir available in normalizeResolvedModel context`);
