@@ -16,9 +16,9 @@ describe('cloudflare-unified-billing auth configuration after refactor', () => {
       expect(indexContent).not.toMatch(/createProviderApiKeyAuthMethod/);
     });
 
-    it('uses ensureAuthProfileStore for profile discovery', () => {
+    it('uses ensureAuthProfileStoreAsync for profile discovery', () => {
       // Catalog uses auth profile storage to discover existing profiles
-      expect(indexContent).toMatch(/ensureAuthProfileStore/);
+      expect(indexContent).toMatch(/ensureAuthProfileStoreAsync/);
     });
 
     it('imports auth-related SDK helpers for profile discovery', () => {

@@ -13,31 +13,33 @@ describe('normalizeResolvedModel hook', () => {
     expect(indexContent).toMatch(/normalizeResolvedModel:\s*\(/);
   });
 
-  it('resolves auth from auth profiles', () => {
-    expect(indexContent).toMatch(/ensureAuthProfileStore/);
-    expect(indexContent).toMatch(/listProfilesForProvider/);
-    expect(indexContent).toMatch(/authStore\.profiles\[profileId\]/);
+  it('resolves auth from the cached profile routes populated by the catalog', () => {
+    expect(indexContent).toMatch(/ensureAuthProfileStoreAsync/);
+    expect(indexContent).toMatch(/cachedProfileRoutes\.set\(/);
+    expect(indexContent).toMatch(/cachedProfileRoutes\.get\(ctx\.agentDir\)/);
   });
 
   it('checks both PROVIDER_ID and ALIASED_PROVIDER', () => {
     expect(indexContent).toMatch(/PROVIDER_ID,\s*ALIASED_PROVIDER/);
   });
 
-  it('extracts accountId, gatewayId, and the profile key from profile metadata', () => {
-    expect(indexContent).toMatch(/profile\.metadata\?.accountId/);
-    expect(indexContent).toMatch(/profile\.metadata\?.gatewayId/);
-    expect(indexContent).toMatch(/profile\.key/);
+  it('caches the resolved baseUrl and headers from the catalog provider', () => {
+    expect(indexContent).toMatch(/baseUrl:\s*provider\.baseUrl/);
+    expect(indexContent).toMatch(/headers:\s*provider\.headers/);
+  });
+
+  it('consumes the cached baseUrl/headers when resolving the model', () => {
+    expect(indexContent).toMatch(/model\.baseUrl\s*=\s*cachedRoute\.baseUrl/);
+    expect(indexContent).toMatch(/cachedRoute\.headers/);
   });
 
   it('constructs baseUrl using resolveBaseUrl helper', () => {
-    expect(indexContent).toMatch(
-      /resolveBaseUrl\(\{\s*accountId,\s*gatewayId,\s*customDomain\s*\}\)/,
-    );
+    expect(indexContent).toMatch(/resolveBaseUrl\(\{/);
   });
 
   it('builds auth headers through the shared gateway helper', () => {
     expect(indexContent).toMatch(/buildGatewayAuthHeaders\(\{/);
-    expect(indexContent).toMatch(/apiToken:\s*authToken/);
+    expect(indexContent).toMatch(/apiToken:\s*processEnvToken/);
   });
 
   it('supports a custom domain and Cloudflare Access', () => {
@@ -45,7 +47,7 @@ describe('normalizeResolvedModel hook', () => {
     expect(indexContent).toMatch(/readAccessCredentials/);
   });
 
-  it('falls back to config baseUrl/headers if no profiles found', () => {
+  it('falls back to config baseUrl/headers if no cached route found', () => {
     expect(indexContent).toMatch(/providerConfig\?.baseUrl/);
     expect(indexContent).toMatch(/providerConfig\?.headers/);
   });
@@ -69,7 +71,7 @@ describe('normalizeResolvedModel hook', () => {
   });
 
   it('logs auth resolution source', () => {
-    expect(indexContent).toMatch(/Resolved auth from profile/);
+    expect(indexContent).toMatch(/Resolved auth from cached profile route/);
     expect(indexContent).toMatch(/Using baseUrl from provider config/);
   });
 });
